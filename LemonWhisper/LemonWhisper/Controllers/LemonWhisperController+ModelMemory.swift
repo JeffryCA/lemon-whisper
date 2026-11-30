@@ -12,33 +12,6 @@ extension LemonWhisperController {
         }
     }
 
-    func setModelLoadingMode(_ mode: ModelLoadingMode) {
-        guard mode != modelLoadingMode else { return }
-        modelLoadingMode = mode
-        AppSettingsStore.modelLoadingMode = mode
-        debugLog("⚙️ Model loading mode set to \(mode.rawValue)")
-
-        switch mode {
-        case .fast:
-            cancelAllScheduledModelUnloads()
-            warmUpCurrentBackendInBackground(weightMaterializationBudget: .infinity)
-        case .lazy:
-            unloadBackendIfUnused(selectedBackend)
-        }
-    }
-
-    func setModelIdleTimeout(_ timeout: ModelIdleTimeout) {
-        guard timeout != modelIdleTimeout else { return }
-        modelIdleTimeout = timeout
-        AppSettingsStore.modelIdleTimeout = timeout
-        debugLog("⚙️ Model idle timeout set to \(timeout.rawValue)")
-
-        if modelLoadingMode == .lazy {
-            cancelAllScheduledModelUnloads()
-            unloadBackendIfUnused(selectedBackend)
-        }
-    }
-
     /// Loads the active backend's model off the main actor without blocking recording.
     /// Transcription waits for this same task if a short recording ends before warmup does,
     /// avoiding a second concurrent model load.
@@ -86,8 +59,7 @@ extension LemonWhisperController {
     }
 
     func unloadBackendIfUnused(_ backend: TranscriptionBackend) {
-        guard modelLoadingMode == .lazy,
-              recordingBackend != backend,
+        guard recordingBackend != backend,
               activeTranscriptionCounts[backend, default: 0] == 0 else {
             return
         }
@@ -101,8 +73,7 @@ extension LemonWhisperController {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.modelIdleUnloadTimers[backend] = nil
-                guard self.modelLoadingMode == .lazy,
-                      self.recordingBackend != backend,
+                guard self.recordingBackend != backend,
                       self.activeTranscriptionCounts[backend, default: 0] == 0 else {
                     return
                 }
@@ -113,12 +84,5 @@ extension LemonWhisperController {
 
     func cancelScheduledModelUnload(for backend: TranscriptionBackend) {
         modelIdleUnloadTimers.removeValue(forKey: backend)?.invalidate()
-    }
-
-    private func cancelAllScheduledModelUnloads() {
-        for timer in modelIdleUnloadTimers.values {
-            timer.invalidate()
-        }
-        modelIdleUnloadTimers.removeAll()
     }
 }

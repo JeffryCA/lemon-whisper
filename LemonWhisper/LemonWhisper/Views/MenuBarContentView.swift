@@ -78,7 +78,7 @@ struct MenuBarContentView: View {
             }
         }
 
-        Menu("Model") {
+        Menu("Transcription model") {
             if controller.supportsVoxtral && controller.qwenDownloaded {
                 Section("Downloaded Qwen3-ASR") {
                     Button(controller.selectedBackend == .qwen ? "✓ \(QwenModelCatalog.title)" : QwenModelCatalog.title) {
@@ -127,17 +127,9 @@ struct MenuBarContentView: View {
             }
         }
 
-        Menu("Model Loading") {
-            ForEach(ModelLoadingMode.allCases) { mode in
-                Button {
-                    controller.setModelLoadingMode(mode)
-                } label: {
-                    if controller.modelLoadingMode == mode {
-                        Text("✓ \(mode.title)")
-                    } else {
-                        Text(mode.title)
-                    }
-                }
+        if controller.supportsVoxtral {
+            Menu("LLM") {
+                LLMPicker().pickerStyle(.inline).labelsHidden()
             }
         }
 

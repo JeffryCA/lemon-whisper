@@ -18,6 +18,8 @@
 		64F0C0112E6000010097908D /* QwenModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64F0C0012E6000010097908D /* QwenModelCatalog.swift */; };
 		64F0C0122E6000010097908D /* TranscriptionAudioPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64F0C0022E6000010097908D /* TranscriptionAudioPolicy.swift */; };
 		64F0C0202E6000010097908D /* MLXAudioSTT in Frameworks */ = {isa = PBXBuildFile; productRef = 64F0C0212E6000010097908D /* MLXAudioSTT */; };
+		64F0C0302E6000010097908D = {isa = PBXBuildFile; productRef = 64F0C0402E6000010097908D; };
+		64F0C0312E6000010097908D = {isa = PBXBuildFile; productRef = 64F0C0412E6000010097908D; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -150,6 +152,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				64F0B0052E6000010097908D /* VoxtralCore in Frameworks */,
+				64F0C0302E6000010097908D,
+				64F0C0312E6000010097908D,
 				64F0C0202E6000010097908D /* MLXAudioSTT in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -294,6 +298,8 @@
 			name = VoxtralWorker;
 			packageProductDependencies = (
 				64F0A0022E5000010097908D /* VoxtralCore */,
+				64F0C0402E6000010097908D,
+				64F0C0412E6000010097908D,
 				64F0C0212E6000010097908D /* MLXAudioSTT */,
 			);
 			productName = VoxtralWorker;
@@ -563,7 +569,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = Q9U8224WWM;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -578,7 +584,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.6;
+				MARKETING_VERSION = 0.1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jca.LemonWhisper;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -597,7 +603,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = Q9U8224WWM;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -617,7 +623,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.6;
+				MARKETING_VERSION = 0.1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jca.LemonWhisper;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -812,6 +818,8 @@
             package = 64F0C0222E6000010097908D;
             productName = MLXAudioSTT;
         };
+		64F0C0402E6000010097908D = {isa = XCSwiftPackageProductDependency; package = 64F0C0232E6000010097908D; productName = MLXLLM; };
+		64F0C0412E6000010097908D = {isa = XCSwiftPackageProductDependency; package = 64F0C0232E6000010097908D; productName = MLXHuggingFace; };
 /* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 64B79DFA2E31F52A00096BEF /* Project object */;

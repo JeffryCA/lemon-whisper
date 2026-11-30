@@ -400,33 +400,8 @@ extension LemonWhisperController {
             return
         }
 
-        if modelLoadingMode == .lazy {
-            whisperStatus = "Whisper ready: \(selected.title)"
-            setupState = .ready
-            debugLog("🐢 Whisper ready (lazy): \(selected.id)")
-            return
-        }
-
-        setupState = .preparingSelectedModel
-        debugLog("🧠 Preparing Whisper model")
-
-        Task { @MainActor in
-            do {
-                _ = try await WhisperContext.createContext(path: selected.localURL.path)
-                try await WhisperModelCatalog.ensureVADDownloadedIfNeeded()
-                if let context = WhisperContext.getShared() {
-                    await context.setVADModelPath(WhisperModelCatalog.vadLocalURL.path)
-                }
-                whisperStatus = "Whisper ready: \(selected.title)"
-                setupState = .ready
-                debugLog("✅ Whisper ready: \(selected.id)")
-            } catch {
-                let message = "Failed to load Whisper: \(error.localizedDescription)"
-                whisperStatus = message
-                setupState = .blocked(message: message)
-                debugLog("❌ Whisper preparation failed: \(message)")
-            }
-        }
+        whisperStatus = "Whisper ready: \(selected.title)"
+        setupState = .ready
     }
 
     @discardableResult
@@ -449,50 +424,10 @@ extension LemonWhisperController {
             return false
         }
 
-        let voxtralAlreadyReady = await VoxtralService.shared.isReady
-
-        if modelLoadingMode == .lazy && !voxtralAlreadyReady {
-            selectedBackend = .voxtral
-            UserDefaults.standard.set(TranscriptionBackend.voxtral.rawValue, forKey: selectedBackendDefaultsKey)
-            setupState = .ready
-            debugLog("🐢 Voxtral ready (lazy): \(selectedVoxtralModelID)")
-            return true
-        }
-
-        if voxtralAlreadyReady {
-            selectedBackend = .voxtral
-            UserDefaults.standard.set(TranscriptionBackend.voxtral.rawValue, forKey: selectedBackendDefaultsKey)
-            setupState = .ready
-            debugLog("✅ Voxtral already ready. Switched backend")
-            return true
-        }
-
-        isPreparingVoxtral = true
-        setupState = .preparingSelectedModel
-        debugLog("⏳ Preparing Voxtral in background")
-        defer { isPreparingVoxtral = false }
-
-        do {
-            try await VoxtralService.shared.warmupModel(weightMaterializationBudget: .infinity)
-            selectedBackend = .voxtral
-            UserDefaults.standard.set(TranscriptionBackend.voxtral.rawValue, forKey: selectedBackendDefaultsKey)
-            setupState = .ready
-            debugLog("✅ Voxtral ready. Switched backend")
-            return true
-        } catch {
-            let message: String
-            if let details = await VoxtralService.shared.latestError {
-                message = "Failed to load Voxtral: \(details)"
-            } else {
-                message = "Failed to load Voxtral: \(error.localizedDescription)"
-            }
-            debugLog("❌ Voxtral preparation failed: \(message)")
-            await VoxtralService.shared.unload()
-            selectedBackend = .voxtral
-            voxtralStatus = message
-            setupState = .blocked(message: message)
-            return false
-        }
+        selectedBackend = .voxtral
+        UserDefaults.standard.set(TranscriptionBackend.voxtral.rawValue, forKey: selectedBackendDefaultsKey)
+        setupState = .ready
+        return true
     }
 
     private func storedBackendPreference() -> TranscriptionBackend {

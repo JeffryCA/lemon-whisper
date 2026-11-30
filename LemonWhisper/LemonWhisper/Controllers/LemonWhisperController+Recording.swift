@@ -86,7 +86,6 @@ extension LemonWhisperController {
     private func onRecordingDidStart() {
         let backend = recordingBackend ?? selectedBackend
         cancelScheduledModelUnload(for: backend)
-        guard modelLoadingMode == .lazy else { return }
 
         // Load the pipeline in parallel with recording. The backend materializes weights now
         // only if a prior measurement shows that pass fits within a typical recording;
@@ -128,13 +127,9 @@ extension LemonWhisperController {
                 modelWarmupTask = nil
                 modelWarmupBackend = nil
             }
-            Task { @MainActor [weak self] in
+            Task { @MainActor in
                 if backend == .qwen { await QwenService.shared.cancel() }
                 else { await VoxtralService.shared.cancelCurrentWorker() }
-                guard let self, self.modelLoadingMode == .fast, self.selectedBackend == backend else {
-                    return
-                }
-                self.warmUpCurrentBackendInBackground(weightMaterializationBudget: .infinity)
             }
         }
         unloadBackendIfUnused(backend)
@@ -193,7 +188,7 @@ extension LemonWhisperController {
             dictionary = .init()
         }
         let context = backend.supportsVocabularyHints && AppSettingsStore.vocabularyHintsEnabled
-            ? dictionary.context(additional: AppSettingsStore.transcriptionContext) : nil
+            ? dictionary.context(additional: PromptFile.recognitionContext.readForDictation()) : nil
 
         guard recorder.startRecording(livePreview: previewTarget != nil) else {
             debugLog("❌ Recording failed to start")
@@ -240,6 +235,13 @@ extension LemonWhisperController {
     ) {
         let id = UUID()
         livePreviewID = id
+        if NSRunningApplication(processIdentifier: processID)?.bundleIdentifier == "com.openai.codex" {
+            // Reading the application role activates Chromium's renderer accessibility tree.
+            var role: CFTypeRef?
+            AXUIElementCopyAttributeValue(
+                AXUIElementCreateApplication(processID), kAXRoleAttribute as CFString, &role
+            )
+        }
         liveInsertion = TranscriptionManager.shared.beginLiveDictation(processID: processID)
         let clock = ContinuousClock()
         let fieldDeadline = clock.now + .seconds(2)

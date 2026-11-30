@@ -58,6 +58,22 @@ open LemonWhisper/LemonWhisper.xcodeproj
 
 Xcode will resolve Swift Package Manager dependencies automatically. Then run the `LemonWhisper` scheme on `My Mac`.
 
+## Polish a finished dictation
+
+On Apple Silicon, download an **LLM** in **Manage local models**, then select it under
+**LLM** on the home screen. Open **Transcript polishing** to edit the system prompt shared by all apps.
+The app stores the polishing prompt and additional recognition context as UTF-8 text files in `~/Library/Application Support/LemonWhisper/Prompts/`. Edit them in Settings or directly on disk. Each dictation reads the current files, and reinstalling the app preserves them.
+
+Under **Transcript polishing → Excluded apps**, add apps whose dictation should skip LLM polishing. The list is saved in `Prompts/excluded-apps.txt`, one bundle identifier per line.
+
+Use `{{app}}` for the destination app’s name. Choose **None** under **LLM** on Home, in Transcript Polishing, or in the menu bar to skip polishing and keep your prompt.
+Lemon Whisper imports existing supported Hugging Face snapshots into
+its model library. Deleting a model from the app removes the app’s copy.
+
+Lemon Whisper uses the shared prompt after final recognition.
+History and the transcription comparison log retain the recognizer output and processed text.
+Private snippet triggers expand only at insertion. If generation fails, dictation uses the dictionary-corrected text.
+
 ## Using Qwen3-ASR
 
 If you already use another model, download Qwen3-ASR in **Manage Local Models**, then select it

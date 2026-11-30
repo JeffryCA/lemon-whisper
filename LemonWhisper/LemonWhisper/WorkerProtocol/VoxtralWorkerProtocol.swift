@@ -186,6 +186,8 @@ struct VoxtralWorkerPartial: Codable, Equatable, Sendable {
 struct VoxtralWorkerResult: Codable, Equatable, Sendable {
     let requestID: UUID
     let text: String
+    var loadedBytes: Int? = nil
+    var peakBytes: Int? = nil
 }
 
 struct VoxtralWorkerCancelled: Codable, Equatable, Sendable {

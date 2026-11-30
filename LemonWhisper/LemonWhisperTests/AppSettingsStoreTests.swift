@@ -73,15 +73,6 @@ struct AppSettingsStoreTests {
         }
     }
 
-    @Test func modelLoadingModeDefaultsToFastAndRoundTrips() {
-        withTemporaryDefaults { _ in
-            #expect(AppSettingsStore.modelLoadingMode == .fast)
-
-            AppSettingsStore.modelLoadingMode = .lazy
-            #expect(AppSettingsStore.modelLoadingMode == .lazy)
-        }
-    }
-
     @Test func modelIdleTimeoutDefaultsToOneMinuteAndRoundTrips() {
         withTemporaryDefaults { _ in
             #expect(AppSettingsStore.modelIdleTimeout == .oneMinute)

@@ -31,12 +31,13 @@ struct TranscriptionHistoryDatabaseTests {
             targetBundleIdentifier: nil
         )
 
+        try await database.updateProcessedText(id: second.id, text: "Second transcription!")
         let records = try await database.fetchLatest(limit: 10)
 
         #expect(records.count == 2)
         #expect(records[0].id == second.id)
         #expect(records[0].rawText == "second transcription")
-        #expect(records[0].displayText == "Second transcription.")
+        #expect(records[0].displayText == "Second transcription!")
         #expect(records[1].correctedText == nil)
         #expect(records[0].language == "es")
         #expect(records[0].pasteStatus == "pending")

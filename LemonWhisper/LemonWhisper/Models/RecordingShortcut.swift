@@ -20,6 +20,17 @@ struct RecordingShortcut: Codable, Equatable, Hashable {
         usesControl: true
     )
 
+    enum DoubleTap: String, Codable {
+        case option, control
+
+        var shortcut: RecordingShortcut {
+            RecordingShortcut(keyCode: UInt32(self == .option ? kVK_Option : kVK_Control),
+                              character: "", usesCommand: false, usesShift: false,
+                              usesOption: self == .option, usesControl: self == .control, doubleTap: self)
+        }
+    }
+    var doubleTap: DoubleTap? = nil
+
     var carbonModifiers: UInt32 {
         var mods: UInt32 = 0
         if usesCommand { mods |= UInt32(cmdKey) }
@@ -47,6 +58,7 @@ struct RecordingShortcut: Codable, Equatable, Hashable {
     }
 
     var displayString: String {
+        if let doubleTap { return doubleTap == .option ? "Double ⌥" : "Double ⌃" }
         var symbols = ""
         if usesControl { symbols += "⌃" }
         if usesOption { symbols += "⌥" }

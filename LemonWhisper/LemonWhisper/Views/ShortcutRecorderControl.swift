@@ -6,8 +6,12 @@ import AppKit
 struct ShortcutRecorderControl: View {
     @Binding var shortcuts: [RecordingShortcut]
 
+    var reserved: [RecordingShortcut] = []
+    var allowsEmpty = false
+
     @State private var capturingIndex: Int?
     @State private var validationMessage: String?
+    @State private var detector = ModifierTapDetector()
     @State private var monitor: Any?
 
     var body: some View {
@@ -45,7 +49,7 @@ struct ShortcutRecorderControl: View {
                 .controlSize(.regular)
                 .fixedSize()
 
-                if shortcuts.count > 1 {
+                if allowsEmpty || shortcuts.count > 1 {
                     Button {
                         removeShortcut(at: index)
                     } label: {
@@ -80,7 +84,12 @@ struct ShortcutRecorderControl: View {
         endCapture()
         capturingIndex = index
         validationMessage = nil
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { event in
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
+            if allowsEmpty, let gesture = detector.consume(event) {
+                accept(gesture.shortcut)
+                return nil
+            }
+            guard event.type == .keyDown else { return event }
             handle(event)
             return nil
         }
@@ -109,7 +118,15 @@ struct ShortcutRecorderControl: View {
             usesControl: flags.contains(.control)
         )
 
+        accept(shortcut)
+    }
+
+    private func accept(_ shortcut: RecordingShortcut) {
         guard let capturingIndex else { return }
+        guard !reserved.contains(where: { $0.conflicts(with: shortcut) }) else {
+            validationMessage = "The other recording action already uses that shortcut."
+            return
+        }
         guard !shortcuts.enumerated().contains(where: { index, existing in
             existing.conflicts(with: shortcut) && index != capturingIndex
         }) else {
@@ -127,7 +144,7 @@ struct ShortcutRecorderControl: View {
     }
 
     private func removeShortcut(at index: Int) {
-        guard shortcuts.indices.contains(index), shortcuts.count > 1 else { return }
+        guard shortcuts.indices.contains(index), allowsEmpty || shortcuts.count > 1 else { return }
         if capturingIndex != nil {
             endCapture()
         }
@@ -138,6 +155,7 @@ struct ShortcutRecorderControl: View {
         if let monitor {
             NSEvent.removeMonitor(monitor)
         }
+        detector = ModifierTapDetector()
         monitor = nil
         capturingIndex = nil
     }

@@ -5,7 +5,7 @@ import VoxtralCore
 import MLXAudioCore
 import MLXAudioSTT
 
-private final class ProtocolWriter: @unchecked Sendable {
+final class ProtocolWriter: @unchecked Sendable {
     private let handle: FileHandle
     private let lock = NSLock()
 
@@ -278,6 +278,10 @@ private struct VoxtralWorkerMain {
     static func main() async {
         do {
             let writer = try ProtocolWriter()
+            if CommandLine.arguments.dropFirst().first == "--polish" {
+                try await PolishingWorker.run(writer: writer)
+                return
+            }
             writer.send(.hello(VoxtralWorkerHello(workerPID: getpid())))
             let engine = VoxtralWorkerEngine(writer: writer)
             var parser = VoxtralJSONLineParser<VoxtralWorkerCommand>()

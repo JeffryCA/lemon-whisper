@@ -177,27 +177,38 @@ class TranscriptionManager {
 
                 let savedRecord: TranscriptionRecord?
                 let pasteText: String
+                let expandedText: String
+                let dictionaryText: String
                 if sanitized != "Transcription failed." {
-                    pasteText = TranscriptionDictionary.removingSingleWordPeriod(
+                    dictionaryText = TranscriptionDictionary.removingSingleWordPeriod(
                         from: dictionary.applyingCorrections(to: sanitized)
                     )
                     savedRecord = await TranscriptionHistoryStore.shared.record(
-                        rawText: sanitized,
-                        correctedText: pasteText == sanitized ? nil : pasteText,
+                        rawText: result,
+                        correctedText: dictionaryText,
                         language: language,
                         backend: backend,
                         targetBundleIdentifier: targetBundleIdentifier,
                         recordingStartedAt: recordingStartedAt,
                         recordingStoppedAt: recordingStoppedAt
                     )
+                    let snippet = PrivateDictationSnippets.expanding(in: dictionaryText)
+                    pasteText = snippet == dictionaryText
+                        ? await TranscriptPolisher.polish(dictionaryText, app: targetBundleIdentifier)
+                        : dictionaryText
+                    expandedText = snippet == dictionaryText ? pasteText : snippet
+                    if pasteText != dictionaryText, let savedRecord {
+                        await TranscriptionHistoryStore.shared.updateProcessedText(id: savedRecord.id, text: pasteText)
+                    }
                 } else {
                     await liveInsertion?.discardLive()
                     if liveInsertion != nil { return }
                     savedRecord = nil
+                    dictionaryText = sanitized
+                    expandedText = sanitized
                     pasteText = sanitized
                 }
 
-                let expandedText = PrivateDictationSnippets.expanding(in: pasteText)
                 let insertionResult = await copyAndPaste(
                     expandedText,
                     targetBundleIdentifier: targetBundleIdentifier,
@@ -210,8 +221,8 @@ class TranscriptionManager {
                         id: savedRecord?.id,
                         backend: backend.rawValue,
                         original: result,
-                        dictionaryCorrected: pasteText,
-                        processed: expandedText.trimmingCharacters(in: .whitespacesAndNewlines),
+                        dictionaryCorrected: dictionaryText,
+                        processed: pasteText,
                         pasteSucceeded: insertionResult.succeeded
                     )
                 }

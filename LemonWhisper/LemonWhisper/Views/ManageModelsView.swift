@@ -4,6 +4,16 @@ struct ManageModelsView: View {
     @ObservedObject var controller: LemonWhisperController
     let availableVoxtralModels: [VoxtralModelOption]
 
+    @ObservedObject private var polishing = PolishingModelStore.shared
+
+    private var languageModels: [LocalModelItem] {
+        guard controller.supportsVoxtral else { return [] }
+        return TranscriptPolisher.catalog.map { model in
+            LocalModelItem(engine: .llm, baseID: model.repo, title: TranscriptPolisher.title(model.repo),
+                           downloadSizeLabel: model.size, expectedPeakMemoryLabel: model.referencePeak, description: "")
+        }
+    }
+
     private var downloadedModels: [LocalModelItem] {
         let whisper = controller.downloadedWhisperModels.map { model in
             LocalModelItem(
@@ -28,7 +38,7 @@ struct ManageModelsView: View {
         }
 
         let allModels = controller.supportsVoxtral ? (whisper + voxtral + (controller.qwenDownloaded ? [controller.qwenModel] : [])) : whisper
-        return allModels.sorted(by: { $0.title < $1.title })
+        return (allModels + languageModels.filter { polishing.installed.contains($0.baseID) }).sorted(by: { $0.title < $1.title })
     }
 
     private var availableModels: [LocalModelItem] {
@@ -57,13 +67,13 @@ struct ManageModelsView: View {
         let alternatives = (controller.supportsVoxtral ? whisper + voxtral : whisper)
             .sorted { $0.title < $1.title }
         let all = controller.supportsVoxtral ? [controller.qwenModel] + alternatives : alternatives
-        return all.filter { !isDownloaded($0) }
+        return (languageModels + all).filter { !isDownloaded($0) }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                ModelSectionCard(title: "Downloaded Models") {
+                ModelSectionCard(title: "Downloaded") {
                     if downloadedModels.isEmpty {
                         EmptySectionText("No local models yet. Download one model below to use the app.")
                     } else {
@@ -79,7 +89,9 @@ struct ManageModelsView: View {
                     }
                 }
 
-                ModelSectionCard(title: "Available Downloads") {
+                if let error = polishing.error { Text(error).foregroundStyle(.red) }
+
+                ModelSectionCard(title: "Available") {
                     if availableModels.isEmpty {
                         EmptySectionText("All listed models are already downloaded")
                     } else {
@@ -109,6 +121,8 @@ struct ManageModelsView: View {
 
     private func isDownloaded(_ model: LocalModelItem) -> Bool {
         switch model.engine {
+        case .llm:
+            polishing.installed.contains(model.baseID)
         case .qwen:
             controller.qwenDownloaded
         case .whisper:
@@ -120,6 +134,8 @@ struct ManageModelsView: View {
 
     private func download(_ model: LocalModelItem) {
         switch model.engine {
+        case .llm:
+            Task { await polishing.download(model.baseID) }
         case .qwen:
             controller.downloadQwenModel()
         case .whisper:
@@ -131,6 +147,8 @@ struct ManageModelsView: View {
 
     private func remove(_ model: LocalModelItem) {
         switch model.engine {
+        case .llm:
+            polishing.remove(model.baseID)
         case .qwen:
             controller.removeQwenModel()
         case .whisper:
@@ -142,6 +160,8 @@ struct ManageModelsView: View {
 
     private func isBusy(_ model: LocalModelItem) -> Bool {
         switch model.engine {
+        case .llm:
+            polishing.busy.contains(model.baseID)
         case .qwen:
             controller.qwenIsBusy
         case .whisper:
@@ -153,6 +173,8 @@ struct ManageModelsView: View {
 
     private func downloadProgress(for model: LocalModelItem) -> Double? {
         switch model.engine {
+        case .llm:
+            nil
         case .qwen:
             controller.qwenDownloadProgress
         case .whisper:
@@ -196,14 +218,7 @@ private struct DownloadedModelRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(model.title)
-                    .foregroundStyle(.primary)
-
-                Text(model.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            ModelName(model: model)
 
             Spacer()
 
@@ -211,7 +226,7 @@ private struct DownloadedModelRow: View {
                 Image(systemName: "trash")
             }
             .buttonStyle(NeutralIconButtonStyle(foreground: .secondary))
-            .accessibilityLabel("Remove model")
+            .accessibilityLabel("Delete " + model.title)
         }
         .padding(.vertical, 10)
     }
@@ -226,24 +241,14 @@ private struct AvailableModelRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(model.title)
-                        .foregroundStyle(.primary)
-
-                    Text(model.subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    Text(model.description)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
+            HStack(spacing: 12) {
+                ModelName(model: model)
 
                 Spacer(minLength: 12)
 
                 Button(isBusy ? "Downloading..." : "Download", action: onDownload)
                     .buttonStyle(NeutralActionButtonStyle())
+                    .accessibilityLabel("Download " + model.title)
                     .disabled(isBusy)
             }
 
@@ -273,5 +278,42 @@ private struct EmptySectionText: View {
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 12)
+    }
+}
+
+
+private struct ModelName: View {
+    let model: LocalModelItem
+
+    @AppStorage private var loaded: Int
+    @AppStorage private var peak: Int
+
+    init(model: LocalModelItem) {
+        self.model = model
+        _loaded = AppStorage(wrappedValue: 0, "polishing.loaded." + model.baseID)
+        _peak = AppStorage(wrappedValue: 0, "polishing.peak." + model.baseID)
+    }
+
+    private var metrics: String {
+        var parts = ["Download " + model.downloadSizeLabel]
+        if loaded > 0 { parts.append("Loaded " + ByteCountFormatter.string(fromByteCount: Int64(loaded), countStyle: .file)) }
+        let peakLabel = peak > 0 ? ByteCountFormatter.string(fromByteCount: Int64(peak), countStyle: .file) : model.expectedPeakMemoryLabel
+        parts.append("Peak " + peakLabel)
+        return parts.joined(separator: "  ·  ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(model.title).fontWeight(.medium)
+                Text(model.engine == .llm ? "LLM" : "Transcription")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(.secondary.opacity(0.1), in: Capsule())
+            }
+            Text(metrics).font(.caption).foregroundStyle(.secondary)
+                .help(model.engine == .llm ? "Peak MLX allocation from a short reference dictation, or the highest peak recorded on this Mac. Longer inputs can use more memory." : "Model download size and expected peak memory.")
+        }
     }
 }

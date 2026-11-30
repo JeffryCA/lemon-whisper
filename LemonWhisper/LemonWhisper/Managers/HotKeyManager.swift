@@ -12,29 +12,44 @@ private func hotKeyHandler(
     event: EventRef?,
     userData: UnsafeMutableRawPointer?
 ) -> OSStatus {
-    debugLog("⌨️ Global hotkey event received")
+    guard let event else { return OSStatus(eventNotHandledErr) }
+    var key = EventHotKeyID()
+    guard GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                            nil, MemoryLayout<EventHotKeyID>.size, nil, &key) == noErr else { return OSStatus(eventNotHandledErr) }
+    let action: Notification.Name
+    switch key.signature {
+    case HotKeyManager.toggleSignature: action = .toggleRecordingHotKey
+    case HotKeyManager.cancelSignature: action = .cancelRecordingHotKey
+    default: return OSStatus(eventNotHandledErr)
+    }
     DispatchQueue.main.async {
-        NotificationCenter.default.post(name: .toggleRecordingHotKey, object: nil)
+        NotificationCenter.default.post(name: action, object: nil)
     }
     return noErr
 }
 
 enum HotKeyManager {
+    static let toggleSignature: OSType = 32
+    static let cancelSignature: OSType = 33
     private static var globalFlagsMonitor: Any?
     private static var localFlagsMonitor: Any?
-    private static var lastCancelTap: (modifier: NSEvent.ModifierFlags, timestamp: TimeInterval)?
-    private static let doubleTapThreshold: TimeInterval = 0.35
+    private static var detector = ModifierTapDetector()
+    private static var activeGestures: [RecordingShortcut.DoubleTap] = []
     private static var handlerInstalled = false
 
-    static func registerToggleRecordingHotKeys(
+    static func registerHotKeys(
         into hotKeyRefs: inout [EventHotKeyRef],
-        shortcuts: [RecordingShortcut]
+        shortcuts: [RecordingShortcut], signature: OSType
     ) {
         installEventHandlerOnce()
         unregisterToggleRecordingHotKeys(&hotKeyRefs)
 
-        for (index, shortcut) in shortcuts.enumerated() {
-            let toggleHotKeyID = EventHotKeyID(signature: OSType(32), id: UInt32(index + 1))
+        if signature == cancelSignature {
+            activeGestures = shortcuts.compactMap(\.doubleTap)
+            detector = ModifierTapDetector()
+        }
+        for (index, shortcut) in shortcuts.enumerated() where shortcut.doubleTap == nil {
+            let toggleHotKeyID = EventHotKeyID(signature: signature, id: UInt32(index + 1))
             var hotKeyRef: EventHotKeyRef?
             debugLog("⌨️ Registering global hotkey with keyCode=\(shortcut.keyCode) modifiers=\(shortcut.carbonModifiers)")
 
@@ -56,13 +71,6 @@ enum HotKeyManager {
         }
 
         installCancelRecordingMonitorIfNeeded()
-    }
-
-    static func updateToggleRecordingHotKeys(
-        into hotKeyRefs: inout [EventHotKeyRef],
-        shortcuts: [RecordingShortcut]
-    ) {
-        registerToggleRecordingHotKeys(into: &hotKeyRefs, shortcuts: shortcuts)
     }
 
     private static func unregisterToggleRecordingHotKeys(_ hotKeyRefs: inout [EventHotKeyRef]) {
@@ -95,41 +103,47 @@ enum HotKeyManager {
     private static func installCancelRecordingMonitorIfNeeded() {
         guard globalFlagsMonitor == nil, localFlagsMonitor == nil else { return }
 
-        globalFlagsMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { event in
+        globalFlagsMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { event in
             handleFlagsChanged(event)
         }
 
-        localFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+        localFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { event in
             handleFlagsChanged(event)
             return event
         }
     }
 
     private static func handleFlagsChanged(_ event: NSEvent) {
-        let modifier: NSEvent.ModifierFlags
-        switch Int(event.keyCode) {
-        case kVK_Control, kVK_RightControl:
-            modifier = .control
-        case kVK_Option, kVK_RightOption:
-            modifier = .option
-        default:
-            return
+        guard !activeGestures.isEmpty, let gesture = detector.consume(event), activeGestures.contains(gesture) else { return }
+        NotificationCenter.default.post(name: .cancelRecordingHotKey, object: nil)
+    }
+}
+
+/// Count two standalone press/release cycles. A chord or another key interrupts the gesture.
+struct ModifierTapDetector {
+    private var pressed: RecordingShortcut.DoubleTap?
+    private var previous: (gesture: RecordingShortcut.DoubleTap, time: TimeInterval)?
+
+    mutating func consume(_ event: NSEvent) -> RecordingShortcut.DoubleTap? {
+        let gesture: RecordingShortcut.DoubleTap
+        switch (event.type, Int(event.keyCode)) {
+        case (.flagsChanged, kVK_Control), (.flagsChanged, kVK_RightControl): gesture = .control
+        case (.flagsChanged, kVK_Option), (.flagsChanged, kVK_RightOption): gesture = .option
+        default: self = Self(); return nil
         }
-
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard flags == modifier else { return }
-
-        if let lastCancelTap, lastCancelTap.modifier == modifier,
-           event.timestamp - lastCancelTap.timestamp <= doubleTapThreshold {
-            self.lastCancelTap = nil
-            let name = modifier == .control ? "control" : "option"
-            debugLog("⌨️ Double-\(name) detected")
-            DispatchQueue.main.async {
-                NotificationCenter.default.post(name: .cancelRecordingHotKey, object: nil)
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift, .function])
+        if flags == (gesture == .control ? .control : .option) {
+            pressed = gesture
+        } else if flags.isEmpty, pressed == gesture {
+            pressed = nil
+            if let previous, previous.gesture == gesture, event.timestamp - previous.time <= 0.35 {
+                self.previous = nil
+                return gesture
             }
-            return
+            previous = (gesture, event.timestamp)
+        } else {
+            self = Self()
         }
-
-        lastCancelTap = (modifier, event.timestamp)
+        return nil
     }
 }

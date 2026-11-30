@@ -105,10 +105,6 @@ actor VoxtralService {
             )
             workerIsPrepared = await worker.isPrepared
             lastErrorMessage = nil
-            if AppSettingsStore.modelLoadingMode == .fast {
-                let modelID = selectedModelID
-                Task { await self.prepareFastWorker(modelID: modelID) }
-            }
             return text
         } catch {
             lastErrorMessage = error.localizedDescription
@@ -140,34 +136,15 @@ actor VoxtralService {
         workerIsPrepared = false
     }
 
-    private func prepareFastWorker(modelID: String) async {
-        guard selectedModelID == modelID, AppSettingsStore.modelLoadingMode == .fast else { return }
-        do {
-            try await worker.prepare(modelID: modelID)
-            guard selectedModelID == modelID else { return }
-            workerIsPrepared = true
-        } catch {
-            lastErrorMessage = error.localizedDescription
-        }
-    }
-
     private static func option(for info: VoxtralModelInfo) -> VoxtralModelOption {
         VoxtralModelOption(
             id: info.id,
             title: info.name,
             family: "Mini 3B",
             downloadSizeLabel: info.size,
-            expectedPeakMemoryLabel: peakMemoryLabel(for: info.id),
+            expectedPeakMemoryLabel: info.estimatedPeak,
             description: info.description
         )
     }
 
-    private static func peakMemoryLabel(for id: String) -> String {
-        switch id {
-        case "mini-3b": return "~15 GB"
-        case "mini-3b-8bit": return "~10 GB"
-        case "mini-3b-4bit": return "~8 GB"
-        default: return "Unknown"
-        }
-    }
 }

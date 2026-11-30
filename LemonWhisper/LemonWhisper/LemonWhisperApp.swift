@@ -28,7 +28,9 @@ struct LemonWhisperApp: App {
         self.navigationState = navigationState
         self.windowController = windowController
 
+        for file in PromptFile.allCases { _ = file.readForDictation() }
         historyStore.ensureLoaded()
+        Task { await PolishingModelStore.shared.importCachedModels() }
 
         if launchArguments.contains("--codex-open-transcriptions") {
             DispatchQueue.main.async {

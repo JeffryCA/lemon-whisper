@@ -21,10 +21,8 @@ extension LemonWhisperController {
 
         recordingShortcuts = uniqueShortcuts
         AppSettingsStore.recordingShortcuts = uniqueShortcuts
-        HotKeyManager.updateToggleRecordingHotKeys(
-            into: &toggleHotKeyRefs,
-            shortcuts: uniqueShortcuts
-        )
+        setupHotKeys()
+        refreshCancelHotKeys()
     }
 
     func setRecordingIndicatorEnabled(_ enabled: Bool) {

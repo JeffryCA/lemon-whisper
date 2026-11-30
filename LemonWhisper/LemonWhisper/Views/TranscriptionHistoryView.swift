@@ -24,7 +24,8 @@ struct TranscriptionHistoryView: View {
                         ForEach(store.items) { item in
                             TranscriptionHistoryCard(
                                 item: item,
-                                onCopy: { store.copyToClipboard(item) },
+                                onCopyPolished: { store.copyToClipboard(item) },
+                                onCopyRaw: { store.copyToClipboard(item.rawText) },
                                 onDelete: { store.delete(item) }
                             )
                             .task(id: item.id) {
@@ -61,10 +62,9 @@ struct TranscriptionHistoryView: View {
 
 private struct TranscriptionHistoryCard: View {
     let item: TranscriptionRecord
-    let onCopy: () -> Void
+    let onCopyPolished: () -> Void
+    let onCopyRaw: () -> Void
     let onDelete: () -> Void
-
-    @State private var showsOriginal = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -81,9 +81,18 @@ private struct TranscriptionHistoryCard: View {
                     HistoryActionButton(
                         systemName: "doc.on.doc",
                         foreground: .primary,
-                        accessibilityLabel: "Copy transcription",
-                        action: onCopy
+                        accessibilityLabel: "Copy raw transcription",
+                        action: onCopyRaw
                     )
+
+                    if item.hasPolishedText {
+                        HistoryActionButton(
+                            systemName: "sparkles",
+                            foreground: .primary,
+                            accessibilityLabel: "Copy polished transcription",
+                            action: onCopyPolished
+                        )
+                    }
 
                     HistoryActionButton(
                         systemName: "trash",
@@ -94,25 +103,30 @@ private struct TranscriptionHistoryCard: View {
                 }
             }
 
-            Text(item.displayText)
-                .font(.body)
-                .foregroundStyle(.primary)
-                .lineSpacing(3)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            if item.correctedText != nil {
-                DisclosureGroup("Original transcript", isExpanded: $showsOriginal) {
-                    Text(item.rawText)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .padding(.top, 4)
-                }
-                .font(.callout)
+            if item.displayText != item.rawText {
+                transcript(item.rawText, label: "Original")
+                transcript(item.displayText, label: item.hasPolishedText ? "Polished" : "Corrected")
+            } else {
+                transcript(item.rawText)
             }
         }
         .padding(16)
         .lemonSurface(showsBorder: true, showsShadow: true)
+    }
+
+    private func transcript(_ text: String, label: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let label {
+                Text(label)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            Text(verbatim: text)
+                .font(.body)
+                .lineSpacing(3)
+                .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -128,6 +142,7 @@ private struct HistoryActionButton: View {
         }
         .buttonStyle(NeutralIconButtonStyle(foreground: foreground))
         .accessibilityLabel(accessibilityLabel)
+        .help(accessibilityLabel)
     }
 }
 

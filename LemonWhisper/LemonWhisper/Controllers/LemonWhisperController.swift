@@ -3,8 +3,10 @@ import Carbon
 
 @MainActor
 final class LemonWhisperController: ObservableObject {
-    @Published var isRecording = false
-    @Published var selectedLanguageCode = "en"
+    @Published var isRecording = false { didSet { refreshCancelHotKeys() } }
+    @Published var selectedLanguageCode = AppSettingsStore.selectedLanguageCode {
+        didSet { AppSettingsStore.selectedLanguageCode = selectedLanguageCode }
+    }
     @Published var selectedBackend = TranscriptionBackend.defaultForCurrentMac
     @Published var isPreparingVoxtral = false
     @Published var qwenDownloaded = QwenModelCatalog.isDownloaded
@@ -28,7 +30,6 @@ final class LemonWhisperController: ObservableObject {
     @Published var availableMicrophones: [MicrophoneDevice] = MicrophoneManager.availableDevices()
     @Published var recordingShortcuts: [RecordingShortcut] = AppSettingsStore.recordingShortcuts
     @Published var recordingIndicatorEnabled: Bool = AppSettingsStore.recordingIndicatorEnabled
-    @Published var modelLoadingMode: ModelLoadingMode = AppSettingsStore.modelLoadingMode
     @Published var modelIdleTimeout: ModelIdleTimeout = AppSettingsStore.modelIdleTimeout
 
     var whisperOperationsInFlight: Set<String> = []
@@ -53,6 +54,13 @@ final class LemonWhisperController: ObservableObject {
     var modelIdleUnloadTimers: [TranscriptionBackend: Timer] = [:]
     var modelUnloadTasks: [TranscriptionBackend: Task<Void, Never>] = [:]
     var activeTranscriptionCounts: [TranscriptionBackend: Int] = [:]
+    @Published var cancelShortcuts = AppSettingsStore.cancelShortcuts {
+        didSet {
+            AppSettingsStore.cancelShortcuts = cancelShortcuts
+            refreshCancelHotKeys()
+        }
+    }
+    var cancelHotKeyRefs: [EventHotKeyRef] = []
     var toggleHotKeyRefs: [EventHotKeyRef] = []
 
     let selectedBackendDefaultsKey = "selectedTranscriptionBackend"

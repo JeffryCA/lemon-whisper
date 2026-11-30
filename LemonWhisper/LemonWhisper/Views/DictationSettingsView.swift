@@ -1,10 +1,25 @@
 import SwiftUI
 
 struct DictationSettingsView: View {
-    let backend: TranscriptionBackend
+    @ObservedObject var controller: LemonWhisperController
+    private var backend: TranscriptionBackend { controller.selectedBackend }
+
+    private var shortcutBinding: Binding<[RecordingShortcut]> {
+        Binding(
+            get: { controller.recordingShortcuts },
+            set: { controller.updateRecordingShortcuts($0) }
+        )
+    }
+
+    private var recordingIndicatorBinding: Binding<Bool> {
+        Binding(
+            get: { controller.recordingIndicatorEnabled },
+            set: { controller.setRecordingIndicatorEnabled($0) }
+        )
+    }
 
     @AppStorage(AppSettingsStore.vocabularyHintsEnabledKey) private var hintsEnabled = false
-    @AppStorage(AppSettingsStore.transcriptionContextKey) private var context = ""
+    @StateObject private var context = PromptEditor(.recognitionContext)
     @AppStorage(AppSettingsStore.livePreviewEnabledKey) private var livePreview = false
     @State private var dictionary = TranscriptionDictionary()
     @State private var term = ""
@@ -15,13 +30,28 @@ struct DictationSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                GroupBox("Recording") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        LabeledContent("Start / stop recording") {
+                            ShortcutRecorderControl(shortcuts: shortcutBinding, reserved: controller.cancelShortcuts)
+                        }
+                        LabeledContent("Cancel recording") {
+                            ShortcutRecorderControl(shortcuts: $controller.cancelShortcuts,
+                                                    reserved: controller.recordingShortcuts, allowsEmpty: true)
+                        }
+                        Text("To record a cancel shortcut, press a key combination or double-tap Option or Control.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Toggle("Show recording indicator", isOn: recordingIndicatorBinding)
+                    }.padding(6)
+                }
                 GroupBox("Vocabulary hints") {
                     VStack(alignment: .leading, spacing: 8) {
                         if backend.supportsVocabularyHints {
                             Toggle("Use dictionary terms and context during recognition", isOn: $hintsEnabled)
-                            TextField("Additional context (optional)", text: $context, axis: .vertical)
+                            TextField("Additional context (optional)", text: context.binding, axis: .vertical)
                                 .lineLimit(2...4)
-                                .disabled(!hintsEnabled)
+                                .disabled(!hintsEnabled || !context.readable)
+                            if let error = context.error { Text(error).foregroundStyle(.red) }
                         } else {
                             Text("Available with Qwen3-ASR and Whisper.")
                                 .foregroundStyle(.secondary)
@@ -107,6 +137,7 @@ struct DictationSettingsView: View {
     }
 
     private func reload() {
+        context.reload()
         do {
             dictionary = try TranscriptionDictionary.load()
             errorMessage = nil

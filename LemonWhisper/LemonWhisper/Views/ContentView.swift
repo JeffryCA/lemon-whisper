@@ -5,6 +5,7 @@ struct ContentView: View {
     @ObservedObject var historyStore: TranscriptionHistoryStore
     @ObservedObject var navigationState: AppNavigationState
 
+
     @State private var availableVoxtralModels: [VoxtralModelOption] = []
     @State private var selectedModelKey: String = ""
 
@@ -40,11 +41,6 @@ struct ContentView: View {
         .onChange(of: controller.selectedVoxtralModelID) { _, _ in syncSelectedModelKey() }
         .onChange(of: controller.downloadedWhisperModels.map(\.id)) { _, _ in syncSelectedModelKey() }
         .onChange(of: controller.downloadedVoxtralModels.map(\.id)) { _, _ in syncSelectedModelKey() }
-        .onChange(of: controller.recordingShortcuts.count) { _, _ in
-            DispatchQueue.main.async {
-                AppWindowController.shared.updateWindowSize(for: navigationState.currentRoute)
-            }
-        }
         .onChange(of: navigationState.currentRoute) { _, newRoute in
             AppWindowController.shared.updateWindowSize(for: newRoute)
         }
@@ -118,37 +114,10 @@ struct ContentView: View {
         )
     }
 
-    private var shortcutBinding: Binding<[RecordingShortcut]> {
-        Binding(
-            get: { controller.recordingShortcuts },
-            set: { controller.updateRecordingShortcuts($0) }
-        )
-    }
-
-    private var recordingIndicatorBinding: Binding<Bool> {
-        Binding(
-            get: { controller.recordingIndicatorEnabled },
-            set: { controller.setRecordingIndicatorEnabled($0) }
-        )
-    }
-
-    private var modelLoadingModeBinding: Binding<ModelLoadingMode> {
-        Binding(
-            get: { controller.modelLoadingMode },
-            set: { controller.setModelLoadingMode($0) }
-        )
-    }
-
-    private var modelIdleTimeoutBinding: Binding<ModelIdleTimeout> {
-        Binding(
-            get: { controller.modelIdleTimeout },
-            set: { controller.setModelIdleTimeout($0) }
-        )
-    }
-
     private func applyModelSelection(key: String) {
         guard let model = downloadedModels.first(where: { $0.id == key }) else { return }
         switch model.engine {
+        case .llm: return
         case .qwen:
             controller.selectQwenAndActivate()
         case .whisper:
@@ -171,9 +140,13 @@ struct ContentView: View {
                     availableVoxtralModels: availableVoxtralModels
                 )
             }
+        case .polishing:
+            DetailContainer(title: "Transcript polishing", onBack: navigationState.goHome) {
+                PolishingSettingsView()
+            }
         case .dictationSettings:
             DetailContainer(title: "Dictation Settings", onBack: navigationState.goHome) {
-                DictationSettingsView(backend: controller.selectedBackend)
+                DictationSettingsView(controller: controller)
             }
         case .transcriptions:
             DetailContainer(
@@ -219,7 +192,20 @@ struct ContentView: View {
 
                 Divider()
 
-                HomeValueRow(title: "Model") {
+                HomeValueRow(title: "Microphone") {
+                    Picker("", selection: microphoneSelectionBinding) {
+                        Text("System Default").tag(Optional<String>.none)
+                        ForEach(controller.availableMicrophones) { device in
+                            Text(device.name).tag(Optional(device.id))
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 220, alignment: .trailing)
+                }
+
+                Divider()
+
+                HomeValueRow(title: "Transcription model") {
                     Picker("", selection: $selectedModelKey) {
                         if downloadedModels.isEmpty {
                             Text("No downloaded models").tag("")
@@ -238,118 +224,51 @@ struct ContentView: View {
                     }
                 }
 
-                Divider()
-
-                HomeValueRow(title: "Microphone") {
-                    Picker("", selection: microphoneSelectionBinding) {
-                        Text("System Default").tag(Optional<String>.none)
-                        ForEach(controller.availableMicrophones) { device in
-                            Text(device.name).tag(Optional(device.id))
-                        }
-                    }
-                    .labelsHidden()
-                    .frame(width: 220, alignment: .trailing)
-                }
-
-                Divider()
-
-                HomeValueRow(title: "Shortcuts") {
-                    ShortcutRecorderControl(shortcuts: shortcutBinding)
-                }
-
-                Divider()
-
-                HomeValueRow(title: "Recording indicator") {
-                    Toggle("", isOn: recordingIndicatorBinding)
-                    .labelsHidden()
-                }
-
-                Divider()
-
-                HomeValueRow(
-                    title: "Model loading",
-                    bottomPadding: controller.modelLoadingMode == .lazy ? 4 : 14
-                ) {
-                    Picker("", selection: modelLoadingModeBinding) {
-                        ForEach(ModelLoadingMode.allCases) { mode in
-                            Text(mode.menuTitle).tag(mode)
-                        }
-                    }
-                    .labelsHidden()
-                    .frame(width: 220, alignment: .trailing)
-                }
-
-                if controller.modelLoadingMode == .lazy {
-                    HomeValueRow(title: "Idle timeout", topPadding: 4) {
-                        Picker("", selection: modelIdleTimeoutBinding) {
-                            ForEach(ModelIdleTimeout.allCases) { option in
-                                Text(option.title).tag(option)
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(width: 220, alignment: .trailing)
+                if controller.supportsVoxtral {
+                    HomeValueRow(title: "LLM") {
+                        LLMPicker()
+                            .labelsHidden()
+                            .frame(width: 220, alignment: .trailing)
                     }
                 }
 
-                Divider()
-
-                Button {
-                    navigationState.show(.manageModels)
-                } label: {
-                    HomeNavigationRow(
-                        title: "Manage local models",
-                        subtitle: modelStatusSummary
-                    )
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                }
-                .buttonStyle(.plain)
-
-                Divider()
-
-                Button {
-                    navigationState.show(.dictationSettings)
-                } label: {
-                    HomeNavigationRow(title: "Dictation settings", subtitle: "Dictionary, vocabulary hints, and live preview")
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
-                }
-                .buttonStyle(.plain)
-
-                Divider()
-
-                Button {
-                    navigationState.show(.transcriptions)
-                } label: {
-                    HomeNavigationRow(
-                        title: "Transcriptions",
-                        subtitle: transcriptionSummary
-                    )
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, 20)
-            .padding(.top, controller.showsSetupCard ? 0 : 20)
+            .padding(.top, controller.showsSetupCard ? 0 : 16)
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                navigationButton("Manage local models", icon: "internaldrive", route: .manageModels)
+                navigationButton("Dictation settings", icon: "slider.horizontal.3", route: .dictationSettings)
+                if controller.supportsVoxtral {
+                    navigationButton("Transcript polishing", icon: "textformat", route: .polishing)
+                }
+                navigationButton("Transcriptions", icon: "clock", route: .transcriptions)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
             .padding(.bottom, 12)
         }
         .frame(maxWidth: .infinity, alignment: .top)
         .lemonWindowBackground()
     }
 
-    private var transcriptionSummary: String {
-        "Recent history"
-    }
-
-    private var modelStatusSummary: String {
-        let count = downloadedModels.count
-        return count == 0 ? "No local models yet" : "\(count) downloaded"
+    private func navigationButton(_ title: String, icon: String, route: AppRoute) -> some View {
+        Button { navigationState.show(route) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: icon).frame(width: 18).foregroundStyle(.secondary)
+                Text(title)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .lemonSurface(showsBorder: true, showsShadow: false)
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 
     private var minimumContentWidth: CGFloat {
         switch navigationState.currentRoute {
-        case .manageModels, .dictationSettings:
+        case .manageModels, .dictationSettings, .polishing:
             return 640
         case .transcriptions:
             return 720
@@ -360,7 +279,7 @@ struct ContentView: View {
 
     private var idealContentWidth: CGFloat {
         switch navigationState.currentRoute {
-        case .manageModels, .dictationSettings:
+        case .manageModels, .dictationSettings, .polishing:
             return 720
         case .transcriptions:
             return 760
@@ -437,31 +356,6 @@ private struct DetailContainer<Content: View, TrailingContent: View>: View {
     }
 }
 
-private struct HomeNavigationRow: View {
-    let title: String
-    let subtitle: String
-
-    var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .foregroundStyle(.primary)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-    }
-}
-
 private struct HomeSettingsCard<Content: View>: View {
     let content: Content
 
@@ -518,14 +412,14 @@ private struct SetupStatusCard: View {
 
 private struct HomeValueRow<Accessory: View>: View {
     let title: String
-    var topPadding: CGFloat = 14
-    var bottomPadding: CGFloat = 14
+    var topPadding: CGFloat = 9
+    var bottomPadding: CGFloat = 9
     let accessory: Accessory
 
     init(
         title: String,
-        topPadding: CGFloat = 14,
-        bottomPadding: CGFloat = 14,
+        topPadding: CGFloat = 9,
+        bottomPadding: CGFloat = 9,
         @ViewBuilder accessory: () -> Accessory
     ) {
         self.title = title

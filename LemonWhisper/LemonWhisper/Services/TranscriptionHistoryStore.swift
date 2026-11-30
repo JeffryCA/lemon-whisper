@@ -13,7 +13,8 @@ struct LiveDictationHistorySegment {
 struct TranscriptionRecord: Identifiable, Hashable {
     let id: UUID
     let rawText: String
-    let correctedText: String?
+    var correctedText: String?
+    var hasPolishedText = false
     let createdAt: Date
     let backend: String
     let language: String
@@ -185,7 +186,8 @@ actor TranscriptionHistoryDatabase {
             paste_status,
             paste_path,
             paste_error,
-            paste_completed_at
+            paste_completed_at,
+            has_polished_text
         FROM transcriptions
         ORDER BY created_at DESC
         LIMIT ? OFFSET ?;
@@ -215,7 +217,8 @@ actor TranscriptionHistoryDatabase {
             paste_status,
             paste_path,
             paste_error,
-            paste_completed_at
+            paste_completed_at,
+            has_polished_text
         FROM transcriptions
         ORDER BY created_at DESC;
         """
@@ -253,6 +256,7 @@ actor TranscriptionHistoryDatabase {
                     id: id,
                     rawText: rawText,
                     correctedText: correctedText,
+                    hasPolishedText: sqlite3_column_int(statement, 13) != 0,
                     createdAt: createdAt,
                     backend: backend,
                     language: language,
@@ -268,6 +272,16 @@ actor TranscriptionHistoryDatabase {
         }
 
         return records
+    }
+
+    func updateProcessedText(id: UUID, text: String) throws {
+        let statement = try prepareStatement("UPDATE transcriptions SET corrected_text = ?, has_polished_text = 1 WHERE id = ?")
+        defer { sqlite3_finalize(statement) }
+        try bindText(text, at: 1, in: statement)
+        try bindText(id.uuidString, at: 2, in: statement)
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            throw TranscriptionHistoryError.statementExecutionFailed(lastErrorMessage())
+        }
     }
 
     func updatePasteMetadata(
@@ -369,6 +383,8 @@ actor TranscriptionHistoryDatabase {
             on: connection
         )
 
+        try addColumnIfNeeded(named: "has_polished_text", definition: "INTEGER NOT NULL DEFAULT 0",
+                              to: "transcriptions", on: connection)
         try addColumnIfNeeded(
             named: "recording_started_at",
             definition: "REAL",
@@ -622,7 +638,7 @@ final class TranscriptionHistoryStore: ObservableObject {
 
         do {
             let record = try await database.insert(
-                rawText: sanitized,
+                rawText: rawText,
                 correctedText: correctedText,
                 language: language,
                 backend: backend.rawValue,
@@ -649,7 +665,7 @@ final class TranscriptionHistoryStore: ObservableObject {
             let transcript = segment.transcript
             let record = await record(
                 rawText: transcript.original,
-                correctedText: transcript.corrected == transcript.original ? nil : transcript.corrected,
+                correctedText: transcript.corrected,
                 language: language,
                 backend: backend,
                 targetBundleIdentifier: targetBundleIdentifier,
@@ -662,6 +678,16 @@ final class TranscriptionHistoryStore: ObservableObject {
                 dictionaryCorrected: transcript.corrected, processed: transcript.corrected, pasteSucceeded: true
             )
         }
+    }
+
+    func updateProcessedText(id: UUID, text: String) async {
+        do {
+            try await database.updateProcessedText(id: id, text: text)
+            if let index = items.firstIndex(where: { $0.id == id }) {
+                items[index].correctedText = text
+                items[index].hasPolishedText = true
+            }
+        } catch { lastError = error.localizedDescription }
     }
 
     func updatePasteMetadata(
@@ -685,6 +711,7 @@ final class TranscriptionHistoryStore: ObservableObject {
                     id: existing.id,
                     rawText: existing.rawText,
                     correctedText: existing.correctedText,
+                    hasPolishedText: existing.hasPolishedText,
                     createdAt: existing.createdAt,
                     backend: existing.backend,
                     language: existing.language,
@@ -704,7 +731,7 @@ final class TranscriptionHistoryStore: ObservableObject {
     }
 
     func copyToClipboard(_ record: TranscriptionRecord) {
-        copyToClipboard(record.displayText)
+        copyToClipboard(record.displayText.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     func delete(_ record: TranscriptionRecord) {
@@ -727,10 +754,9 @@ final class TranscriptionHistoryStore: ObservableObject {
     }
 
     func copyToClipboard(_ text: String) {
-        let sanitized = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !sanitized.isEmpty else { return }
+        guard !text.isEmpty else { return }
 
-        if !TextInsertionService.copyTextToPasteboard(sanitized) {
+        if !TextInsertionService.copyTextToPasteboard(text) {
             lastError = "Could not copy the transcript to the clipboard."
         }
     }

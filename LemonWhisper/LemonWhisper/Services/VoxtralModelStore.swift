@@ -6,6 +6,7 @@ struct VoxtralModelInfo: Identifiable, Sendable {
     let name: String
     let description: String
     let size: String
+    let estimatedPeak: String
 }
 
 enum VoxtralModelStoreError: LocalizedError {
@@ -33,17 +34,17 @@ enum VoxtralModelStore {
         VoxtralModelInfo(
             id: "mini-3b", repoID: "mistralai/Voxtral-Mini-3B-2507",
             name: "Voxtral Mini 3B (Official)",
-            description: "Official Mistral model - full precision", size: "~6 GB"
+            description: "Official Mistral model - full precision", size: "~6 GB", estimatedPeak: "~15 GB"
         ),
         VoxtralModelInfo(
             id: "mini-3b-8bit", repoID: "mzbac/voxtral-mini-3b-8bit",
             name: "Voxtral Mini 3B (8-bit)",
-            description: "Best quality/size balance for the mini model", size: "~3.5 GB"
+            description: "Best quality/size balance for the mini model", size: "~3.5 GB", estimatedPeak: "~10 GB"
         ),
         VoxtralModelInfo(
             id: "mini-3b-4bit", repoID: "mzbac/voxtral-mini-3b-4bit-mixed",
             name: "Voxtral Mini 3B (4-bit mixed)",
-            description: "Smaller footprint, slightly lower quality", size: "~2 GB"
+            description: "Smaller footprint, slightly lower quality", size: "~2 GB", estimatedPeak: "~8 GB"
         ),
     ]
 

@@ -4,7 +4,7 @@ extension LemonWhisperController {
     var qwenModel: LocalModelItem {
         LocalModelItem(
             engine: .qwen, baseID: QwenModelCatalog.modelID, title: QwenModelCatalog.title,
-            downloadSizeLabel: "~1.6 GB", expectedPeakMemoryLabel: "Not measured",
+            downloadSizeLabel: "~1.6 GB", expectedPeakMemoryLabel: "~2.9 GB",
             description: "Recommended for Apple Silicon. Supports multilingual and live transcription."
         )
     }
@@ -30,9 +30,6 @@ extension LemonWhisperController {
             await previousWarmup?.value
             await WhisperContext.getShared()?.releaseResources()
             WhisperContext.clearShared()
-        }
-        if modelLoadingMode == .fast {
-            warmUpCurrentBackendInBackground(weightMaterializationBudget: .infinity)
         }
     }
 

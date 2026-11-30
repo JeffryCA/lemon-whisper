@@ -3,34 +3,24 @@ import Foundation
 /// Persists user-configurable settings across launches.
 enum AppSettingsStore {
     static var defaults = UserDefaults.standard
+    private static let selectedLanguageKey = "selectedLanguageCode"
     private static let recordingShortcutKey = "recordingShortcut"
     private static let recordingShortcutsKey = "recordingShortcuts"
     private static let selectedMicrophoneUniqueIDKey = "selectedMicrophoneUniqueID"
     private static let recordingIndicatorEnabledKey = "recordingIndicatorEnabled"
-    private static let modelLoadingModeKey = "modelLoadingMode"
     private static let modelIdleTimeoutKey = "modelIdleTimeout"
 
     static let vocabularyHintsEnabledKey = "vocabularyHintsEnabled"
 
     static var vocabularyHintsEnabled: Bool { defaults.bool(forKey: vocabularyHintsEnabledKey) }
 
-    static let transcriptionContextKey = "transcriptionContext"
-
-    static var transcriptionContext: String { defaults.string(forKey: transcriptionContextKey) ?? "" }
-
     static let livePreviewEnabledKey = "livePreviewEnabled"
 
     static var livePreviewEnabled: Bool { defaults.bool(forKey: livePreviewEnabledKey) }
 
-    static var modelLoadingMode: ModelLoadingMode {
-        get {
-            guard let raw = defaults.string(forKey: modelLoadingModeKey),
-                  let mode = ModelLoadingMode(rawValue: raw) else {
-                return .fast
-            }
-            return mode
-        }
-        set { defaults.set(newValue.rawValue, forKey: modelLoadingModeKey) }
+    static var selectedLanguageCode: String {
+        get { defaults.string(forKey: selectedLanguageKey) ?? "auto" }
+        set { defaults.set(newValue, forKey: selectedLanguageKey) }
     }
 
     static var modelIdleTimeout: ModelIdleTimeout {
@@ -42,6 +32,18 @@ enum AppSettingsStore {
             return timeout
         }
         set { defaults.set(newValue.rawValue, forKey: modelIdleTimeoutKey) }
+    }
+
+    static var cancelShortcuts: [RecordingShortcut] {
+        get {
+            if let data = defaults.data(forKey: "cancelShortcutsV2"),
+               let saved = try? JSONDecoder().decode([RecordingShortcut].self, from: data) { return saved }
+            let previous = defaults.data(forKey: "cancelRecordingShortcuts").flatMap {
+                try? JSONDecoder().decode([RecordingShortcut].self, from: $0)
+            } ?? []
+            return [RecordingShortcut.DoubleTap.option.shortcut, RecordingShortcut.DoubleTap.control.shortcut] + previous
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "cancelShortcutsV2") }
     }
 
     static var recordingShortcuts: [RecordingShortcut] {

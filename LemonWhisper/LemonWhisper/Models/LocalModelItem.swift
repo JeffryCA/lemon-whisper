@@ -1,4 +1,5 @@
 enum ModelEngine: String {
+    case llm = "LLM"
     case whisper = "Whisper"
     case voxtral = "Voxtral"
     case qwen = "Qwen3-ASR"
