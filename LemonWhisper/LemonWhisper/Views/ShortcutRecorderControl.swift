@@ -1,6 +1,46 @@
 import SwiftUI
 import AppKit
 
+struct KeyboardShortcutsView: View {
+    @ObservedObject var controller: LemonWhisperController
+    @State private var activeRow: String?
+    @Environment(\.appearsActive) private var appearsActive
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                row("Start / stop recording", Binding(get: { controller.recordingShortcuts },
+                    set: controller.updateRecordingShortcuts), reserved: controller.cancelShortcuts + controller.rewriteShortcuts)
+                Divider()
+                row("Cancel recording", $controller.cancelShortcuts,
+                    reserved: controller.recordingShortcuts + controller.rewriteShortcuts, allowsEmpty: true, doubleTap: true)
+                if controller.supportsVoxtral {
+                    Divider()
+                    row("Rewrite selection", $controller.rewriteShortcuts,
+                        reserved: controller.recordingShortcuts + controller.cancelShortcuts, allowsEmpty: true)
+                }
+            }
+            .padding(.horizontal, 16)
+            .lemonSurface(showsBorder: true, showsShadow: true)
+            .padding(20)
+        }
+        .onChange(of: appearsActive) { _, active in if !active { activeRow = nil } }
+        .onChange(of: activeRow) { _, row in controller.capturingShortcut = row != nil }
+        .onDisappear { controller.capturingShortcut = false }
+    }
+
+    private func row(_ title: String, _ shortcuts: Binding<[RecordingShortcut]>, reserved: [RecordingShortcut],
+                     allowsEmpty: Bool = false, doubleTap: Bool = false) -> some View {
+        HStack(spacing: 16) {
+            Text(title).fixedSize()
+            Spacer(minLength: 0)
+            ShortcutRecorderControl(shortcuts: shortcuts, reserved: reserved, allowsEmpty: allowsEmpty,
+                                    doubleTap: doubleTap, title: title, activeRow: $activeRow)
+        }
+        .padding(.vertical, 10)
+    }
+}
+
 /// Records, adds, and removes global recording shortcuts. Requires at least one modifier key;
 /// Escape cancels the active capture.
 struct ShortcutRecorderControl: View {
@@ -8,6 +48,10 @@ struct ShortcutRecorderControl: View {
 
     var reserved: [RecordingShortcut] = []
     var allowsEmpty = false
+
+    var doubleTap = false
+    let title: String
+    @Binding var activeRow: String?
 
     @State private var capturingIndex: Int?
     @State private var validationMessage: String?
@@ -34,6 +78,9 @@ struct ShortcutRecorderControl: View {
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+        .onChange(of: activeRow) { _, active in
+            if active != title { endCapture() }
         }
         .onDisappear { endCapture() }
     }
@@ -77,15 +124,16 @@ struct ShortcutRecorderControl: View {
         .controlSize(.regular)
         .fixedSize()
         .accessibilityLabel(capturingIndex == shortcuts.count ? "Press a key combination" : "Add shortcut")
-        .help("Add shortcut")
+        .help(doubleTap ? "Record a key combination or double-tap Option or Control" : "Add shortcut")
     }
 
     private func beginCapture(at index: Int) {
         endCapture()
+        activeRow = title
         capturingIndex = index
         validationMessage = nil
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
-            if allowsEmpty, let gesture = detector.consume(event) {
+            if doubleTap, let gesture = detector.consume(event) {
                 accept(gesture.shortcut)
                 return nil
             }
@@ -124,7 +172,7 @@ struct ShortcutRecorderControl: View {
     private func accept(_ shortcut: RecordingShortcut) {
         guard let capturingIndex else { return }
         guard !reserved.contains(where: { $0.conflicts(with: shortcut) }) else {
-            validationMessage = "The other recording action already uses that shortcut."
+            validationMessage = "Another action already uses that shortcut."
             return
         }
         guard !shortcuts.enumerated().contains(where: { index, existing in
@@ -158,5 +206,6 @@ struct ShortcutRecorderControl: View {
         detector = ModifierTapDetector()
         monitor = nil
         capturingIndex = nil
+        if activeRow == title { activeRow = nil }
     }
 }

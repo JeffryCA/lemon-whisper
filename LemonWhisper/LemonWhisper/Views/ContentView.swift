@@ -132,7 +132,7 @@ struct ContentView: View {
         switch navigationState.currentRoute {
         case .manageModels:
             DetailContainer(
-                title: "Manage Local Models",
+                title: "Manage local models",
                 onBack: navigationState.goHome
             ) {
                 ManageModelsView(
@@ -140,12 +140,18 @@ struct ContentView: View {
                     availableVoxtralModels: availableVoxtralModels
                 )
             }
+        case .shortcuts:
+            DetailContainer(title: "Keyboard shortcuts", onBack: navigationState.goHome) {
+                KeyboardShortcutsView(controller: controller)
+            }
+        case .rewrite:
+            DetailContainer(title: "Rewrite", onBack: navigationState.goHome) { RewriteSettingsView() }
         case .polishing:
             DetailContainer(title: "Transcript polishing", onBack: navigationState.goHome) {
                 PolishingSettingsView()
             }
         case .dictationSettings:
-            DetailContainer(title: "Dictation Settings", onBack: navigationState.goHome) {
+            DetailContainer(title: "Dictation settings", onBack: navigationState.goHome) {
                 DictationSettingsView(controller: controller)
             }
         case .transcriptions:
@@ -240,8 +246,10 @@ struct ContentView: View {
                 navigationButton("Manage local models", icon: "internaldrive", route: .manageModels)
                 navigationButton("Dictation settings", icon: "slider.horizontal.3", route: .dictationSettings)
                 if controller.supportsVoxtral {
+                    navigationButton("Rewrite", icon: "pencil.line", route: .rewrite)
                     navigationButton("Transcript polishing", icon: "textformat", route: .polishing)
                 }
+                navigationButton("Keyboard shortcuts", icon: "keyboard", route: .shortcuts)
                 navigationButton("Transcriptions", icon: "clock", route: .transcriptions)
             }
             .padding(.horizontal, 20)
@@ -268,7 +276,7 @@ struct ContentView: View {
 
     private var minimumContentWidth: CGFloat {
         switch navigationState.currentRoute {
-        case .manageModels, .dictationSettings, .polishing:
+        case .manageModels, .dictationSettings, .polishing, .rewrite, .shortcuts:
             return 640
         case .transcriptions:
             return 720
@@ -279,7 +287,7 @@ struct ContentView: View {
 
     private var idealContentWidth: CGFloat {
         switch navigationState.currentRoute {
-        case .manageModels, .dictationSettings, .polishing:
+        case .manageModels, .dictationSettings, .polishing, .rewrite, .shortcuts:
             return 720
         case .transcriptions:
             return 760

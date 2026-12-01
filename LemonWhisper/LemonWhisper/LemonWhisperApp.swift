@@ -2,6 +2,18 @@ import AppKit
 import SwiftUI
 
 final class LemonWhisperAppDelegate: NSObject, NSApplicationDelegate {
+    private var rewriteService: RewriteService?
+    weak var controller: LemonWhisperController?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard let controller else { return }
+        let service = RewriteService(controller: controller)
+        rewriteService = service
+        NotificationCenter.default.addObserver(service, selector: #selector(RewriteService.rewriteSelection),
+                                               name: .rewriteHotKey, object: nil)
+
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         VoxtralWorkerProcessRegistry.shared.terminateAll()
     }
@@ -28,6 +40,7 @@ struct LemonWhisperApp: App {
         self.navigationState = navigationState
         self.windowController = windowController
 
+        appDelegate.controller = controller
         for file in PromptFile.allCases { _ = file.readForDictation() }
         historyStore.ensureLoaded()
         Task { await PolishingModelStore.shared.importCachedModels() }

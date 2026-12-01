@@ -148,6 +148,8 @@ final class LiveDictationInsertion {
         self.span = span
     }
 
+    var originalSelection: String { span.originalSelectionText }
+
     enum FieldChange { case unchanged, caretMoved, edited, unavailable }
 
     var fieldChange: FieldChange {

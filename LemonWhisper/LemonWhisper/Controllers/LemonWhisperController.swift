@@ -3,6 +3,7 @@ import Carbon
 
 @MainActor
 final class LemonWhisperController: ObservableObject {
+    weak var rewriteBubble: RewriteBubbleState?
     @Published var isRecording = false { didSet { refreshCancelHotKeys() } }
     @Published var selectedLanguageCode = AppSettingsStore.selectedLanguageCode {
         didSet { AppSettingsStore.selectedLanguageCode = selectedLanguageCode }
@@ -60,6 +61,16 @@ final class LemonWhisperController: ObservableObject {
             refreshCancelHotKeys()
         }
     }
+    @Published var rewriteShortcuts = AppSettingsStore.rewriteShortcuts {
+        didSet {
+            AppSettingsStore.rewriteShortcuts = rewriteShortcuts
+            setupHotKeys()
+        }
+    }
+    var capturingShortcut = false {
+        didSet { setupHotKeys(); refreshCancelHotKeys() }
+    }
+    var rewriteHotKeyRefs: [EventHotKeyRef] = []
     var cancelHotKeyRefs: [EventHotKeyRef] = []
     var toggleHotKeyRefs: [EventHotKeyRef] = []
 

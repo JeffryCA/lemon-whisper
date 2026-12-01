@@ -28,6 +28,7 @@ extension LemonWhisperController {
             return
         }
 
+        if let rewriteBubble, rewriteBubble.phase != .editing { return }
         guard canStartNewRecording else {
             debugLog("⛔️ toggleRecording ignored because setupState is not ready")
             return
@@ -70,6 +71,7 @@ extension LemonWhisperController {
         if liveWriteTask == nil {
             _ = resetLiveSegmentIfEdited()
         }
+        rewriteBubble?.phase = .transcribing
         stopLivePreview()
         recorder.stopRecording()
         isRecording = false
@@ -113,6 +115,7 @@ extension LemonWhisperController {
                 await insertion.discardLive()
             }
         }
+        rewriteBubble?.phase = .editing
         recorder.cancelRecording()
         RecordingHUD.shared.showPulse()
         isRecording = false
@@ -177,7 +180,7 @@ extension LemonWhisperController {
         capturePasteTargetApp()
 
         let backend = selectedBackend
-        let previewTarget = backend.supportsLivePreview && AppSettingsStore.livePreviewEnabled
+        let previewTarget = rewriteBubble == nil && backend.supportsLivePreview && AppSettingsStore.livePreviewEnabled
             && activeTranscriptionCounts[backend, default: 0] == 0
             && AXIsProcessTrusted() ? targetProcessID : nil
         let dictionary: TranscriptionDictionary
@@ -200,7 +203,8 @@ extension LemonWhisperController {
         recordingLanguage = selectedLanguageCode
         recordingDictionary = dictionary
         recordingContext = context
-        RecordingHUD.shared.showPulse(persistUntilRecordingStops: recordingIndicatorEnabled)
+        if let rewriteBubble { rewriteBubble.phase = .recording }
+        else { RecordingHUD.shared.showPulse(persistUntilRecordingStops: recordingIndicatorEnabled) }
         isRecording = true
         onRecordingDidStart()
 
@@ -356,6 +360,7 @@ extension LemonWhisperController {
         let context = recordingContext
         let insertion = liveInsertion
         let pendingWrite = liveWriteTask
+        let bubble = rewriteBubble
         let historySegments = liveProgress.history
         let targetBundleIdentifier = self.targetBundleIdentifier
         let targetProcessID = self.targetProcessID
@@ -368,6 +373,7 @@ extension LemonWhisperController {
         recordingContext = nil
 
         guard let wavURL = recorder.latestWavURL else {
+            bubble?.receiveSpeech("")
             Task {
                 _ = await pendingWrite?.value
                 await TranscriptionHistoryStore.shared.recordLiveSegments(
@@ -387,7 +393,7 @@ extension LemonWhisperController {
 
         debugLog("📝 Starting transcription. backend=\(backend.rawValue) file=\(wavURL.lastPathComponent)")
         activeTranscriptionCounts[backend, default: 0] += 1
-        RecordingHUD.shared.showTranscriptionLoading()
+        if bubble == nil { RecordingHUD.shared.showTranscriptionLoading() }
 
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -405,7 +411,8 @@ extension LemonWhisperController {
                 context: context,
                 liveInsertion: insertion,
                 audioStartFrame: audioStartFrame,
-                liveHistorySegments: historySegments
+                liveHistorySegments: historySegments,
+                instructionResult: bubble.map { bubble in { text in bubble.receiveSpeech(text) } }
             ) { [weak self] isActive in
                 guard let self else { return }
                 if !isActive {

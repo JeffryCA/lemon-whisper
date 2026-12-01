@@ -148,3 +148,9 @@ LemonWhisper builds on open-source work from several projects and contributors:
 - [mlx-voxtral-swift](https://github.com/VincentGourbin/mlx-voxtral-swift) by Vincent Gourbin and contributors, which powers the local Voxtral backend integration.
 
 - [MLX Audio Swift](https://github.com/Blaizzy/mlx-audio-swift) and [Qwen3-ASR](https://huggingface.co/Qwen/Qwen3-ASR-1.7B), which power the local Qwen backend.
+
+### Rewrite selected text
+
+Select text in a supported editor and press **Option–R** (customizable in **Keyboard shortcuts**). Type an instruction or click the microphone to dictate one. Click the checkmark or press Return to rewrite. Drag the grip at the left to move the bubble. Escape dismisses it. The bubble shows progress until the selection is replaced.
+
+In **Lemon Whisper → Rewrite**, choose the rewrite model and edit its saved prompt. Automatic uses the shared LLM selection, or the largest downloaded Qwen model when that selection is None. The prompt is also available in `~/Library/Application Support/LemonWhisper/Prompts/rewrite.txt`.

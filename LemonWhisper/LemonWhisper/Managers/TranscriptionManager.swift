@@ -103,6 +103,7 @@ class TranscriptionManager {
         liveInsertion: LiveDictationInsertion? = nil,
         audioStartFrame: Int = 0,
         liveHistorySegments: [LiveDictationHistorySegment] = [],
+        instructionResult: (@MainActor (String) -> Void)? = nil,
         onActivityChanged: ((Bool) -> Void)? = nil
     ) {
         Task {
@@ -163,6 +164,10 @@ class TranscriptionManager {
                 }
 
                 let sanitized = TranscriptionDictionary.removingVocabularyEcho(from: result, context: context)
+                if let instructionResult {
+                    await instructionResult(dictionary.applyingCorrections(to: sanitized))
+                    return
+                }
                 guard !sanitized.isEmpty else {
                     if let transcript = await liveInsertion?.transcript {
                         await TranscriptionHistoryStore.shared.recordLiveSegments(
@@ -237,6 +242,7 @@ class TranscriptionManager {
                 }
 
             } catch {
+                if let instructionResult { await instructionResult("") }
                 await liveInsertion?.discardLive()
                 debugLog("❌ Error during transcription (backend: \(backend.rawValue), file: \(url.lastPathComponent)): \(error)")
             }

@@ -4,6 +4,7 @@ import AppKit
 
 extension Notification.Name {
     static let toggleRecordingHotKey = Notification.Name("toggleRecordingHotKey")
+    static let rewriteHotKey = Notification.Name("rewriteHotKey")
     static let cancelRecordingHotKey = Notification.Name("cancelRecordingHotKey")
 }
 
@@ -19,6 +20,7 @@ private func hotKeyHandler(
     let action: Notification.Name
     switch key.signature {
     case HotKeyManager.toggleSignature: action = .toggleRecordingHotKey
+    case HotKeyManager.rewriteSignature: action = .rewriteHotKey
     case HotKeyManager.cancelSignature: action = .cancelRecordingHotKey
     default: return OSStatus(eventNotHandledErr)
     }
@@ -30,6 +32,7 @@ private func hotKeyHandler(
 
 enum HotKeyManager {
     static let toggleSignature: OSType = 32
+    static let rewriteSignature: OSType = 34
     static let cancelSignature: OSType = 33
     private static var globalFlagsMonitor: Any?
     private static var localFlagsMonitor: Any?

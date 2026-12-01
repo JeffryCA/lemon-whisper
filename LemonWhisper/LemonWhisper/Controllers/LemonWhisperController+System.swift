@@ -16,12 +16,16 @@ extension LemonWhisperController {
     func setupHotKeys() {
         HotKeyManager.registerHotKeys(
             into: &toggleHotKeyRefs,
-            shortcuts: recordingShortcuts, signature: HotKeyManager.toggleSignature
+            shortcuts: capturingShortcut ? [] : recordingShortcuts, signature: HotKeyManager.toggleSignature
+        )
+        HotKeyManager.registerHotKeys(
+            into: &rewriteHotKeyRefs, shortcuts: capturingShortcut || !supportsVoxtral ? [] : rewriteShortcuts,
+            signature: HotKeyManager.rewriteSignature
         )
     }
 
     func refreshCancelHotKeys() {
-        let shortcuts = isRecording ? cancelShortcuts.filter { candidate in
+        let shortcuts = isRecording && !capturingShortcut ? cancelShortcuts.filter { candidate in
             !recordingShortcuts.contains { $0.conflicts(with: candidate) }
         } : []
         HotKeyManager.registerHotKeys(into: &cancelHotKeyRefs, shortcuts: shortcuts, signature: HotKeyManager.cancelSignature)

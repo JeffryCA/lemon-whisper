@@ -20,6 +20,11 @@ struct RecordingShortcut: Codable, Equatable, Hashable {
         usesControl: true
     )
 
+    static let rewriteDefault = RecordingShortcut(
+        keyCode: UInt32(kVK_ANSI_R), character: "r", usesCommand: false,
+        usesShift: false, usesOption: true, usesControl: false
+    )
+
     enum DoubleTap: String, Codable {
         case option, control
 

@@ -4,13 +4,6 @@ struct DictationSettingsView: View {
     @ObservedObject var controller: LemonWhisperController
     private var backend: TranscriptionBackend { controller.selectedBackend }
 
-    private var shortcutBinding: Binding<[RecordingShortcut]> {
-        Binding(
-            get: { controller.recordingShortcuts },
-            set: { controller.updateRecordingShortcuts($0) }
-        )
-    }
-
     private var recordingIndicatorBinding: Binding<Bool> {
         Binding(
             get: { controller.recordingIndicatorEnabled },
@@ -31,18 +24,8 @@ struct DictationSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 GroupBox("Recording") {
-                    VStack(alignment: .leading, spacing: 12) {
-                        LabeledContent("Start / stop recording") {
-                            ShortcutRecorderControl(shortcuts: shortcutBinding, reserved: controller.cancelShortcuts)
-                        }
-                        LabeledContent("Cancel recording") {
-                            ShortcutRecorderControl(shortcuts: $controller.cancelShortcuts,
-                                                    reserved: controller.recordingShortcuts, allowsEmpty: true)
-                        }
-                        Text("To record a cancel shortcut, press a key combination or double-tap Option or Control.")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Toggle("Show recording indicator", isOn: recordingIndicatorBinding)
-                    }.padding(6)
+                    Toggle("Show recording indicator", isOn: recordingIndicatorBinding)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 GroupBox("Vocabulary hints") {
                     VStack(alignment: .leading, spacing: 8) {

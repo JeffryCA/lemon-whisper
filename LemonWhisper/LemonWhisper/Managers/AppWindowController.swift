@@ -34,8 +34,8 @@ final class AppWindowController: NSObject, NSWindowDelegate {
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.toolbarStyle = .unified
             window.titlebarAppearsTransparent = true
-            window.isOpaque = false
-            window.backgroundColor = .clear
+            window.isOpaque = true
+            window.backgroundColor = .windowBackgroundColor
             window.titleVisibility = .visible
             window.isReleasedWhenClosed = false
             window.minSize = NSSize(width: 460, height: 360)
@@ -69,7 +69,7 @@ final class AppWindowController: NSObject, NSWindowDelegate {
         let targetSize: NSSize
 
         switch route {
-        case .manageModels, .dictationSettings, .polishing:
+        case .manageModels, .dictationSettings, .polishing, .rewrite, .shortcuts:
             minimumContentSize = NSSize(width: 640, height: 420)
             targetSize = NSSize(width: 720, height: 520)
         case .transcriptions:

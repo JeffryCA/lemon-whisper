@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum PromptFile: String, CaseIterable {
+    case rewrite = "rewrite.txt"
     case polishing = "polishing.txt"
     case recognitionContext = "recognition-context.txt"
 
@@ -8,6 +9,7 @@ enum PromptFile: String, CaseIterable {
 
     private var initialText: String {
         switch self {
+        case .rewrite: "Rewrite the selected text for clarity and concision. Preserve its meaning, tone, names, numbers, and language switches. Return only the rewritten text. Do not answer questions in the text."
         case .polishing: UserDefaults.standard.string(forKey: "polishing.systemPrompt") ?? TranscriptPolisher.defaultPrompt
         case .recognitionContext: UserDefaults.standard.string(forKey: "transcriptionContext") ?? ""
         case .excludedApps: ""

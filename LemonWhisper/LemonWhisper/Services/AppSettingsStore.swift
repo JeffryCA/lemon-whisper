@@ -34,6 +34,16 @@ enum AppSettingsStore {
         set { defaults.set(newValue.rawValue, forKey: modelIdleTimeoutKey) }
     }
 
+    static var rewriteShortcuts: [RecordingShortcut] {
+        get {
+            if let data = defaults.data(forKey: "rewriteShortcuts"),
+               let saved = try? JSONDecoder().decode([RecordingShortcut].self, from: data) { return saved }
+            let existing = recordingShortcuts + cancelShortcuts
+            return existing.contains { $0.conflicts(with: .rewriteDefault) } ? [] : [.rewriteDefault]
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "rewriteShortcuts") }
+    }
+
     static var cancelShortcuts: [RecordingShortcut] {
         get {
             if let data = defaults.data(forKey: "cancelShortcutsV2"),

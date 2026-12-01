@@ -1,7 +1,11 @@
 import SwiftUI
 
 enum LemonChrome {
-    static let surface = Color(nsColor: .controlBackgroundColor)
+    static let window = Color(nsColor: .windowBackgroundColor)
+    static let surface = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(white: 0.18, alpha: 1) : .white
+    })
     static let border = Color(nsColor: .separatorColor)
     static let subtleBorder = border.opacity(0.35)
     static let shadow = Color.black.opacity(0.10)
@@ -10,8 +14,6 @@ enum LemonChrome {
     static let buttonPressedFill = Color.primary.opacity(0.08)
     static let buttonDisabledFill = Color.primary.opacity(0.04)
     static let buttonDisabledForeground = Color(nsColor: .tertiaryLabelColor)
-    static let accentWash = Color.accentColor.opacity(0.035)
-    static let warmWash = Color.yellow.opacity(0.012)
 }
 
 struct NeutralActionButtonStyle: ButtonStyle {
@@ -25,7 +27,7 @@ struct NeutralActionButtonStyle: ButtonStyle {
             .padding(.vertical, 8)
             .background {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(.thinMaterial)
+                    .fill(LemonChrome.surface)
                     .overlay {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(backgroundFill(isEnabled: isEnabled, isPressed: configuration.isPressed))
@@ -35,7 +37,7 @@ struct NeutralActionButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(LemonChrome.buttonBorder, lineWidth: 1)
             )
-            .shadow(color: LemonChrome.shadow.opacity(isEnabled ? 0.8 : 0), radius: 6, x: 0, y: 2)
+
     }
 
     private func backgroundFill(isEnabled: Bool, isPressed: Bool) -> Color {
@@ -60,7 +62,7 @@ struct NeutralIconButtonStyle: ButtonStyle {
             .foregroundStyle(foreground)
             .background {
                 Circle()
-                    .fill(.thinMaterial)
+                    .fill(LemonChrome.surface)
                     .overlay {
                         Circle()
                             .fill(configuration.isPressed ? LemonChrome.buttonPressedFill : .clear)
@@ -70,30 +72,7 @@ struct NeutralIconButtonStyle: ButtonStyle {
                 Circle()
                     .stroke(LemonChrome.subtleBorder, lineWidth: 1)
             )
-            .shadow(color: LemonChrome.shadow, radius: 5, x: 0, y: 2)
-    }
-}
 
-private struct LemonWindowBackgroundModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content.background {
-            ZStack {
-                Rectangle()
-                    .fill(.thinMaterial)
-
-                LinearGradient(
-                    colors: [
-                        LemonChrome.accentWash,
-                        .clear,
-                        LemonChrome.warmWash
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .allowsHitTesting(false)
-            }
-            .ignoresSafeArea()
-        }
     }
 }
 
@@ -105,21 +84,8 @@ private struct LemonSurfaceModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.background(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(.thinMaterial)
+                .fill(LemonChrome.surface)
                 .overlay {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(0.06),
-                                    Color.white.opacity(0.01),
-                                    LemonChrome.accentWash.opacity(0.22)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-
                     if showsBorder {
                         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                             .stroke(LemonChrome.subtleBorder, lineWidth: 1)
@@ -127,43 +93,21 @@ private struct LemonSurfaceModifier: ViewModifier {
                 }
                 .shadow(
                     color: showsShadow ? LemonChrome.shadow : .clear,
-                    radius: showsShadow ? 10 : 0,
+                    radius: showsShadow ? 3 : 0,
                     x: 0,
-                    y: showsShadow ? 4 : 0
+                    y: showsShadow ? 1 : 0
                 )
         )
     }
 }
 
-private struct LemonBarBackgroundModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content.background {
-            ZStack {
-                Rectangle()
-                    .fill(.thinMaterial)
-
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(0.05),
-                        LemonChrome.accentWash.opacity(0.65),
-                        LemonChrome.warmWash
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .allowsHitTesting(false)
-            }
-        }
-    }
-}
-
 extension View {
     func lemonWindowBackground() -> some View {
-        modifier(LemonWindowBackgroundModifier())
+        background { LemonChrome.window.ignoresSafeArea() }
     }
 
     func lemonBarBackground() -> some View {
-        modifier(LemonBarBackgroundModifier())
+        background(LemonChrome.window)
     }
 
     func lemonNeutralProgressTint() -> some View {
@@ -171,7 +115,7 @@ extension View {
     }
 
     func lemonSurface(
-        cornerRadius: CGFloat = 18,
+        cornerRadius: CGFloat = 12,
         showsBorder: Bool = false,
         showsShadow: Bool = false
     ) -> some View {

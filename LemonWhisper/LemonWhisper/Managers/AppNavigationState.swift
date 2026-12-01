@@ -3,6 +3,8 @@ import SwiftUI
 enum AppRoute: Hashable {
     case manageModels
     case transcriptions
+    case shortcuts
+    case rewrite
     case polishing
     case dictationSettings
 }

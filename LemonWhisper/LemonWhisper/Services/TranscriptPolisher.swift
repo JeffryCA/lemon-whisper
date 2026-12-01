@@ -140,8 +140,7 @@ enum TranscriptPolisher {
         }
         let instructions = systemPrompt(template, appName: appName)
         do {
-            let input = try JSONEncoder().encode(["text": text, "instructions": instructions])
-            let result = try await run(["generate", directory.path], input: input)
+            let result = try await generate(text, instructions: instructions, directory: directory)
             if let loaded = result.loadedBytes, let peak = result.peakBytes {
                 defaults.set(loaded, forKey: "polishing.loaded." + repo)
                 let key = "polishing.peak." + repo
@@ -152,6 +151,11 @@ enum TranscriptPolisher {
             debugLog("Polishing failed: \(error.localizedDescription)")
             return text
         }
+    }
+
+    static func generate(_ text: String, instructions: String, directory: URL) async throws -> VoxtralWorkerResult {
+        let input = try JSONEncoder().encode(["text": text, "instructions": instructions])
+        return try await run(["generate", directory.path], input: input)
     }
 
     private static func run(_ arguments: [String], input: Data) async throws -> VoxtralWorkerResult {
