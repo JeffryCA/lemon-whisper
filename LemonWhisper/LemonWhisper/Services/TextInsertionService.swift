@@ -66,12 +66,18 @@ final class TextInsertionService {
     func beginLiveDictation(processID: pid_t?) -> LiveDictationInsertion? {
         guard AXIsProcessTrusted(), let processID, processID != getpid(),
               NSWorkspace.shared.frontmostApplication?.processIdentifier == processID,
-              let element = focusedElement(inApplicationPID: processID),
-              isEditableTextRole(element),
-              isAttributeSettable(kAXSelectedTextRangeAttribute as CFString, in: element),
+              let element = focusedLiveElement(inApplicationPID: processID),
+              supportsLiveText(element),
               let state = liveFieldState(for: element, processID: processID),
               let span = LiveDictationRange(value: state.value, selection: state.selection) else { return nil }
         return LiveDictationInsertion(service: self, element: element, processID: processID, span: span)
+    }
+
+    private func focusedLiveElement(inApplicationPID pid: pid_t) -> AXUIElement? {
+        if let focused = focusedElementFromSystemWide(), focused.pid == pid {
+            return focused.element
+        }
+        return focusedElement(inApplicationPID: pid)
     }
 
     @MainActor
@@ -79,10 +85,10 @@ final class TextInsertionService {
         for element: AXUIElement, processID: pid_t
     ) -> (value: String, selection: NSRange, prefersKeyboard: Bool)? {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == processID,
-              let focused = focusedElement(inApplicationPID: processID), CFEqual(element, focused),
-              let value = stringValue(for: element),
+              let focused = focusedLiveElement(inApplicationPID: processID), CFEqual(element, focused),
               let range = selectedTextRange(for: element),
-              range.location >= 0, range.length >= 0 else { return nil }
+              range.location >= 0, range.length >= 0,
+              let value = liveTextValue(for: element, selection: range) else { return nil }
         let rawSelection = NSRange(location: range.location, length: range.length)
         let bundleIdentifier = NSRunningApplication(processIdentifier: processID)?.bundleIdentifier
         let selection = alignedLiveSelection(rawSelection, value: value, in: element) ?? rawSelection
@@ -103,7 +109,35 @@ final class TextInsertionService {
             Self.editableValue(value, placeholder: placeholder, selection: selection, bundleIdentifier: bundleIdentifier),
             selection,
             selection != rawSelection || touchesLineBreak
+                || !isAttributeSettable(kAXSelectedTextRangeAttribute as CFString, in: element)
         )
+    }
+
+    private func liveTextValue(for element: AXUIElement, selection: CFRange) -> String? {
+        if let value = stringValue(for: element) { return value }
+        // Some native editors expose their text through AXStringForRange, and
+        // return no AXValue at all when their character count is zero.
+        guard let count = numberOfCharacters(in: element), count >= 0 else { return nil }
+        if count == 0 {
+            return selection.location == 0 && selection.length == 0 ? "" : nil
+        }
+        return stringForRange(CFRange(location: 0, length: count), in: element)
+    }
+
+    private func numberOfCharacters(in element: AXUIElement) -> Int? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &value) == .success
+        else { return nil }
+        return (value as? NSNumber)?.intValue
+    }
+
+    private func supportsLiveText(_ element: AXUIElement) -> Bool {
+        if isEditableTextRole(element) { return true }
+        // Web contenteditables can expose text and selection through a focused group.
+        // Require text input attributes in addition to the generic group role.
+        return stringAttributeValue(kAXRoleAttribute as CFString, for: element) == kAXGroupRole
+            && stringAttributeValue(kAXSubroleAttribute as CFString, for: element) != kAXSecureTextFieldSubrole
+            && numberOfCharacters(in: element) != nil
     }
 
     static func editableValue(
@@ -127,18 +161,24 @@ final class TextInsertionService {
 
     private func alignedLiveSelection(_ selection: NSRange, value: String, in element: AXUIElement) -> NSRange? {
         let (end, overflow) = selection.location.addingReportingOverflow(selection.length)
-        guard !overflow, end > 0, end <= value.utf16.count, value.utf16.contains(0x0A) else { return nil }
-        var prefixRange = CFRange(location: 0, length: end)
-        guard let argument = AXValueCreate(.cfRange, &prefixRange) else { return nil }
-        var result: CFTypeRef?
-        guard AXUIElementCopyParameterizedAttributeValue(
-            element, kAXStringForRangeParameterizedAttribute as CFString, argument, &result
-        ) == .success, let prefix = result as? String, prefix.utf16.count == end else { return nil }
+        guard !overflow, end > 0, end <= value.utf16.count, value.utf16.contains(0x0A),
+              let prefix = stringForRange(CFRange(location: 0, length: end), in: element),
+              prefix.utf16.count == end else { return nil }
         let selectedText = selection.length > 0
             ? stringAttributeValue(kAXSelectedTextAttribute as CFString, for: element)
             : ""
         guard let selectedText else { return nil }
         return LiveDictationRange.alignSelection(value: value, prefix: prefix, selectedText: selectedText)
+    }
+
+    private func stringForRange(_ range: CFRange, in element: AXUIElement) -> String? {
+        var range = range
+        guard let argument = AXValueCreate(.cfRange, &range) else { return nil }
+        var result: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(
+            element, kAXStringForRangeParameterizedAttribute as CFString, argument, &result
+        ) == .success else { return nil }
+        return result as? String
     }
 
     func setLiveSelection(_ range: NSRange, in element: AXUIElement) -> Bool {

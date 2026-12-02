@@ -239,13 +239,11 @@ extension LemonWhisperController {
     ) {
         let id = UUID()
         livePreviewID = id
-        if NSRunningApplication(processIdentifier: processID)?.bundleIdentifier == "com.openai.codex" {
-            // Reading the application role activates Chromium's renderer accessibility tree.
-            var role: CFTypeRef?
-            AXUIElementCopyAttributeValue(
-                AXUIElementCreateApplication(processID), kAXRoleAttribute as CFString, &role
-            )
-        }
+        // Reading the application role wakes lazily initialized accessibility trees.
+        var role: CFTypeRef?
+        AXUIElementCopyAttributeValue(
+            AXUIElementCreateApplication(processID), kAXRoleAttribute as CFString, &role
+        )
         liveInsertion = TranscriptionManager.shared.beginLiveDictation(processID: processID)
         let clock = ContinuousClock()
         let fieldDeadline = clock.now + .seconds(2)
