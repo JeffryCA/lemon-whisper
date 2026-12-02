@@ -95,11 +95,14 @@ final class TextInsertionService {
         var placeholder = stringAttributeValue(kAXPlaceholderValueAttribute as CFString, for: element)
         // Codex can expose an empty composer hint as its accessibility name.
         if placeholder?.isEmpty != false, bundleIdentifier == "com.openai.codex",
-           selection == NSRange(location: 0, length: 0), value.hasSuffix("\n"),
-           let title = stringAttributeValue(kAXTitleAttribute as CFString, for: element),
-           value == title + "\n",
-           title == stringAttributeValue(kAXDescriptionAttribute as CFString, for: element) {
-            placeholder = title
+           selection == NSRange(location: 0, length: 0), value.hasSuffix("\n") {
+            let title = stringAttributeValue(kAXTitleAttribute as CFString, for: element)
+            if let title, value == title + "\n",
+               title == stringAttributeValue(kAXDescriptionAttribute as CFString, for: element) {
+                placeholder = title
+            } else if hasEmptyCodexPlaceholder(in: element) {
+                placeholder = value
+            }
         }
         // A caret at a line boundary can share an AX offset with another line.
         // Keyboard events act on the actual caret even where AX offsets are ambiguous.
@@ -111,6 +114,19 @@ final class TextInsertionService {
             selection != rawSelection || touchesLineBreak
                 || !isAttributeSettable(kAXSelectedTextRangeAttribute as CFString, in: element)
         )
+    }
+
+    private func hasEmptyCodexPlaceholder(in element: AXUIElement) -> Bool {
+        // A generated hint in Dot appears in the editor's AXValue even though its
+        // only paragraph is empty. The hint's CSS class disappears once text is entered.
+        var children: CFArray?
+        guard AXUIElementCopyAttributeValues(element, kAXChildrenAttribute as CFString, 0, 2, &children) == .success,
+              let items = children as? [AXUIElement], items.count == 1, let paragraph = items.first,
+              numberOfCharacters(in: paragraph) == 0 else { return false }
+        var classes: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(paragraph, "AXDOMClassList" as CFString, &classes) == .success,
+              let classNames = classes as? [String] else { return false }
+        return classNames.contains("before:composer-placeholder")
     }
 
     private func liveTextValue(for element: AXUIElement, selection: CFRange) -> String? {
